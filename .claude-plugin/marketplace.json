@@ -1,0 +1,19 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "kiro-cli-skill",
+  "description": "Delegate AWS operations to Kiro CLI via ACP",
+  "owner": {
+    "name": "niizawat"
+  },
+  "plugins": [
+    {
+      "name": "kiro-cli-skill",
+      "source": "./",
+      "version": "1.0.0",
+      "description": "Delegates AWS infrastructure operations (CDK, CloudFormation, CLI) to Kiro CLI via ACP protocol",
+      "keywords": ["aws", "cdk", "cloudformation", "kiro", "acp", "infrastructure"],
+      "category": "development",
+      "license": "MIT"
+    }
+  ]
+}

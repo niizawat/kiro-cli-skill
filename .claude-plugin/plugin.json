@@ -1,0 +1,14 @@
+{
+  "name": "kiro-cli-skill",
+  "version": "1.0.0",
+  "description": "Delegates AWS infrastructure operations to Kiro CLI via the Agent Communication Protocol (ACP). Supports CDK, CloudFormation, AWS CLI, and architecture investigations.",
+  "author": {
+    "name": "niizawat"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/niizawat/kiro-cli-skill.git"
+  },
+  "license": "MIT",
+  "keywords": ["aws", "cdk", "cloudformation", "kiro", "acp", "infrastructure"]
+}
