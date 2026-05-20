@@ -6,7 +6,7 @@ description: >
   "AWS architecture", "ask kiro", "kiro に聞いて", "kiro に委譲",
   "AWS CLI command", "infrastructure troubleshooting", "check AWS costs",
   or any request involving AWS cloud infrastructure operations and investigations.
-allowed-tools: Bash(python3 *acp_client.py*), Bash(bash *check_kiro.sh*)
+allowed-tools: Bash(python3 *acp_client.py*), Bash(bash *check_kiro.sh*), Bash(python3 *aws_auth.py*)
 ---
 
 # Ask Kiro AWS
@@ -25,6 +25,44 @@ If the check fails, follow the printed remediation steps. Common issues:
 - Kiro CLI not installed → `curl -fsSL https://kiro.dev/install.sh | sh`
 - Authentication expired → `kiro-cli login`
 - Python3 not available → install via system package manager
+
+## AWS Authentication
+
+Before delegating AWS operations, ensure valid credentials exist for the target profile.
+
+### Authenticate
+
+```bash
+python3 "${CLAUDE_SKILL_DIR}/scripts/aws_auth.py" --profile <PROFILE_NAME> [--region <REGION>]
+```
+
+The script automatically detects the auth method from `~/.aws/config`:
+
+| Auth Type | Detection | Action |
+|-----------|-----------|--------|
+| SSO / credential_process | `sso_start_url` or `credential_process` in profile | Runs `aws sso login` if session expired |
+| Assume Role + MFA | `role_arn` + `mfa_serial` | Gets OTP from 1Password (`op`), calls `sts assume-role` |
+| MFA only | `mfa_serial` without `role_arn` | Gets OTP from 1Password, calls `sts get-session-token` |
+| Static credentials | No special fields | Verifies with `sts get-caller-identity` |
+
+### List Available Profiles
+
+```bash
+python3 "${CLAUDE_SKILL_DIR}/scripts/aws_auth.py" --list-profiles
+```
+
+### Check Existing Credentials
+
+```bash
+python3 "${CLAUDE_SKILL_DIR}/scripts/aws_auth.py" --profile <PROFILE_NAME> --check
+```
+
+### Authentication Flow
+
+1. If the user specifies a profile, authenticate with that profile first
+2. If authentication succeeds, include `AWS_PROFILE=<profile>` in the delegated prompt context
+3. If authentication fails with `mfa_token_required`, ask the user to approve MFA token retrieval
+4. If no profile is specified, ask the user which profile to use (show `--list-profiles` output)
 
 ## Safety Rules for AWS Operations
 
@@ -105,6 +143,7 @@ Build effective prompts for Kiro by including relevant context:
 
 ### Required Context
 
+- AWS profile and credentials (authenticated via `aws_auth.py`)
 - AWS region (e.g., `ap-northeast-1`)
 - Account context if relevant (dev/staging/prod)
 - Specific resource identifiers (stack names, bucket names, ARNs)
@@ -113,6 +152,7 @@ Build effective prompts for Kiro by including relevant context:
 
 ```
 [Context]
+- AWS Profile: <profile name> (use AWS_PROFILE=<profile> for all aws/cdk commands)
 - Region: ap-northeast-1
 - Project: <project directory description>
 - Stack: <stack name if applicable>
@@ -121,6 +161,7 @@ Build effective prompts for Kiro by including relevant context:
 <clear description of what to investigate or execute>
 
 [Constraints]
+- Always prefix AWS commands with: AWS_PROFILE=<profile> AWS_REGION=<region>
 - <any specific constraints or preferences>
 ```
 
