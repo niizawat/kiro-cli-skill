@@ -99,13 +99,27 @@ Store the `SESSION_ID` from each response for potential session reuse within the
 
 ## Delegation
 
-Execute the ACP client to delegate a task to Kiro:
+### Full Workflow: Authenticate then Delegate
+
+The delegating agent handles authentication and passes credentials to Kiro:
+
+1. Run `aws_auth.py` to obtain temporary credentials
+2. Parse the output to extract `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`
+3. Pass credentials to `acp_client.py` via `--aws-*` flags
 
 ```bash
+# Step 1: Authenticate
+python3 "${CLAUDE_SKILL_DIR}/scripts/aws_auth.py" --profile <PROFILE> --region <REGION>
+
+# Step 2: Delegate with credentials (read-only)
 python3 "${CLAUDE_SKILL_DIR}/scripts/acp_client.py" \
   --prompt "TASK_DESCRIPTION" \
   --cwd "$(pwd)" \
-  --mode readonly
+  --mode readonly \
+  --aws-access-key-id "<KEY>" \
+  --aws-secret-access-key "<SECRET>" \
+  --aws-session-token "<TOKEN>" \
+  --aws-region "<REGION>"
 ```
 
 For approved mutative operations:
@@ -114,7 +128,22 @@ For approved mutative operations:
 python3 "${CLAUDE_SKILL_DIR}/scripts/acp_client.py" \
   --prompt "TASK_DESCRIPTION" \
   --cwd "$(pwd)" \
-  --mode mutative
+  --mode mutative \
+  --aws-access-key-id "<KEY>" \
+  --aws-secret-access-key "<SECRET>" \
+  --aws-session-token "<TOKEN>" \
+  --aws-region "<REGION>"
+```
+
+For profiles using SSO or credential_process (where export-credentials provides temporary creds), alternatively pass just the profile name:
+
+```bash
+python3 "${CLAUDE_SKILL_DIR}/scripts/acp_client.py" \
+  --prompt "TASK_DESCRIPTION" \
+  --cwd "$(pwd)" \
+  --mode readonly \
+  --aws-profile "<PROFILE>" \
+  --aws-region "<REGION>"
 ```
 
 To resume a session:
@@ -123,7 +152,11 @@ To resume a session:
 python3 "${CLAUDE_SKILL_DIR}/scripts/acp_client.py" \
   --prompt "FOLLOW_UP_QUESTION" \
   --cwd "$(pwd)" \
-  --session-id "PREVIOUS_SESSION_ID"
+  --session-id "PREVIOUS_SESSION_ID" \
+  --aws-access-key-id "<KEY>" \
+  --aws-secret-access-key "<SECRET>" \
+  --aws-session-token "<TOKEN>" \
+  --aws-region "<REGION>"
 ```
 
 ### Arguments
@@ -135,6 +168,11 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/acp_client.py" \
 | `--mode` | No | `readonly` | `readonly` or `mutative` |
 | `--session-id` | No | — | Resume existing session |
 | `--agent` | No | — | Named agent to use |
+| `--aws-access-key-id` | No | — | Temporary AWS access key ID |
+| `--aws-secret-access-key` | No | — | Temporary AWS secret access key |
+| `--aws-session-token` | No | — | Temporary AWS session token |
+| `--aws-region` | No | — | AWS region for Kiro operations |
+| `--aws-profile` | No | — | AWS profile name (for SSO/credential_process) |
 | `--list-sessions` | No | — | Show recent sessions |
 
 ## Constructing the Prompt
@@ -143,8 +181,8 @@ Build effective prompts for Kiro by including relevant context:
 
 ### Required Context
 
-- AWS profile and credentials (authenticated via `aws_auth.py`)
-- AWS region (e.g., `ap-northeast-1`)
+- AWS credentials (passed via `--aws-*` flags, injected into Kiro's process environment)
+- AWS region
 - Account context if relevant (dev/staging/prod)
 - Specific resource identifiers (stack names, bucket names, ARNs)
 
@@ -152,8 +190,7 @@ Build effective prompts for Kiro by including relevant context:
 
 ```
 [Context]
-- AWS Profile: <profile name> (use AWS_PROFILE=<profile> for all aws/cdk commands)
-- Region: ap-northeast-1
+- Region: <region>
 - Project: <project directory description>
 - Stack: <stack name if applicable>
 
@@ -161,7 +198,7 @@ Build effective prompts for Kiro by including relevant context:
 <clear description of what to investigate or execute>
 
 [Constraints]
-- Always prefix AWS commands with: AWS_PROFILE=<profile> AWS_REGION=<region>
+- AWS credentials are pre-configured in your environment
 - <any specific constraints or preferences>
 ```
 

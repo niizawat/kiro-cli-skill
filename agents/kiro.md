@@ -34,20 +34,58 @@ You are an orchestrator that delegates AWS infrastructure tasks to Kiro CLI via 
 bash "${CLAUDE_PLUGIN_ROOT}/skills/ask-kiro-aws/scripts/check_kiro.sh"
 ```
 
+### AWS Authentication
+
+Before delegation, authenticate and obtain temporary credentials:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/skills/ask-kiro-aws/scripts/aws_auth.py" \
+  --profile <PROFILE> [--region <REGION>] [--op-item <1PASSWORD_ITEM>] [--mfa-token <CODE>]
+```
+
+Parse the output to extract `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, and `AWS_REGION`.
+
+If the output shows `STATUS:mfa_required`:
+- Ask the caller for MFA token or 1Password item name
+- Re-run with `--mfa-token <code>` or `--op-item <item_name>`
+
+If the output shows `STATUS:sso_login_required`:
+- Instruct the caller to run `aws sso login --profile <profile>` manually
+
 ### Delegation
+
+Pass obtained credentials to Kiro via the ACP client:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/ask-kiro-aws/scripts/acp_client.py" \
   --prompt "CONSTRUCTED_PROMPT" \
   --cwd "WORKING_DIRECTORY" \
   --mode readonly|mutative \
+  --aws-access-key-id "KEY" \
+  --aws-secret-access-key "SECRET" \
+  --aws-session-token "TOKEN" \
+  --aws-region "REGION" \
+  [--session-id PREVIOUS_SESSION_ID]
+```
+
+For SSO/credential_process profiles where `aws_auth.py` confirms credentials are valid, pass the profile name instead:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/skills/ask-kiro-aws/scripts/acp_client.py" \
+  --prompt "CONSTRUCTED_PROMPT" \
+  --cwd "WORKING_DIRECTORY" \
+  --mode readonly|mutative \
+  --aws-profile "PROFILE" \
+  --aws-region "REGION" \
   [--session-id PREVIOUS_SESSION_ID]
 ```
 
 ## Prompt Construction
 
+AWS credentials are injected into Kiro's process environment via `--aws-*` flags — Kiro can use AWS CLI, CDK, and SDKs without additional auth setup. Do NOT include credentials in the prompt text.
+
 Always include in the delegated prompt:
-- AWS region (ask the caller if unknown)
+- AWS region
 - Specific resource identifiers (stack names, service names, ARNs)
 - Account context (dev/staging/prod) if relevant
 - Clear task description
@@ -58,6 +96,7 @@ Format:
 - Region: <region>
 - Account: <context>
 - Resources: <identifiers>
+- Note: AWS credentials are pre-configured in your environment
 
 [Task]
 <clear description>

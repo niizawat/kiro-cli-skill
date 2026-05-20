@@ -28,12 +28,16 @@ class ACPError(Exception):
 
 
 class ACPClient:
-    def __init__(self, trust_all=True, agent=None):
+    def __init__(self, trust_all=True, agent=None, aws_env=None):
         args = [KIRO_CLI, "acp"]
         if trust_all:
             args.append("--trust-all-tools")
         if agent:
             args.extend(["--agent", agent])
+
+        env = os.environ.copy()
+        if aws_env:
+            env.update(aws_env)
 
         self.proc = subprocess.Popen(
             args,
@@ -42,6 +46,7 @@ class ACPClient:
             stderr=subprocess.PIPE,
             text=True,
             bufsize=1,
+            env=env,
         )
         self._id_counter = 0
         self._responses = {}
@@ -226,6 +231,16 @@ def main():
                         help="Operation mode (default: readonly)")
     parser.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT,
                         help="Timeout in seconds (default: 180)")
+    parser.add_argument("--aws-access-key-id", default=None,
+                        help="AWS access key ID to pass to Kiro")
+    parser.add_argument("--aws-secret-access-key", default=None,
+                        help="AWS secret access key to pass to Kiro")
+    parser.add_argument("--aws-session-token", default=None,
+                        help="AWS session token to pass to Kiro")
+    parser.add_argument("--aws-region", default=None,
+                        help="AWS region to pass to Kiro")
+    parser.add_argument("--aws-profile", default=None,
+                        help="AWS profile name to pass to Kiro")
     parser.add_argument("--list-sessions", action="store_true", help="List recent sessions")
     args = parser.parse_args()
 
@@ -245,7 +260,20 @@ def main():
             print("exit_reason: not_installed", file=sys.stderr)
             sys.exit(1)
 
-    client = ACPClient(trust_all=True, agent=args.agent)
+    aws_env = {}
+    if args.aws_access_key_id:
+        aws_env["AWS_ACCESS_KEY_ID"] = args.aws_access_key_id
+    if args.aws_secret_access_key:
+        aws_env["AWS_SECRET_ACCESS_KEY"] = args.aws_secret_access_key
+    if args.aws_session_token:
+        aws_env["AWS_SESSION_TOKEN"] = args.aws_session_token
+    if args.aws_region:
+        aws_env["AWS_REGION"] = args.aws_region
+        aws_env["AWS_DEFAULT_REGION"] = args.aws_region
+    if args.aws_profile:
+        aws_env["AWS_PROFILE"] = args.aws_profile
+
+    client = ACPClient(trust_all=True, agent=args.agent, aws_env=aws_env or None)
     try:
         client.initialize()
 
