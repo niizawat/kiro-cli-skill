@@ -113,3 +113,4 @@ Claude Code
 ## ライセンス
 
 MIT License
+# kiro-cli-skill
